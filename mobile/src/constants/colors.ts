@@ -1,49 +1,50 @@
 /**
  * AppCar Design System - Colors
- * Premium automotive-inspired color palette
+ * Premium automotive dark navigation color palette
  */
 
 export const colors = {
   // Primary brand colors
-  primary: '#007AFF', // Accent Blue
-  primaryDark: '#0051CC',
+  primary: '#0D1117', // Vibrant Electric Blue
+  primaryDark: '#0052CC',
+  primaryGlow: 'rgba(0, 102, 255, 0.35)',
   
   // Neutral palette
   white: '#FFFFFF',
   black: '#000000',
-  darkNavy: '#0F1419', // Dark Navy
-  darkGray: '#1C1E23', // Dark Gray for backgrounds
-  mediumGray: '#6B7280', // Medium Gray
-  lightGray: '#F3F4F6', // Light Gray
+  darkNavy: '#0D1117', // Deep Automotive Night
+  darkGray: '#161B22', // Surface
+  mediumGray: '#8B949E',
+  lightGray: '#21262D',
   
   // Semantic colors
   success: '#10B981',
   warning: '#F59E0B',
   error: '#EF4444',
-  info: '#3B82F6',
+  info: '#38BDF8',
   
   // Text colors
-  text: '#000000',
-  textSecondary: '#6B7280',
-  textInverse: '#FFFFFF',
+  text: '#FFFFFF',
+  textSecondary: '#9CA3AF',
+  textInverse: '#0D1117',
   
-  // Background colors
-  background: '#FFFFFF',
-  surfaceLight: '#F9FAFB',
-  surface: '#F3F4F6',
-  surfaceDark: '#E5E7EB',
+  // Background & surfaces (Dark Navigation default)
+  background: '#0D1117',
+  surfaceLight: '#21262D',
+  surface: '#161B22',
+  surfaceDark: '#0B0E14',
   
   // Border colors
-  border: '#E5E7EB',
-  borderDark: '#D1D5DB',
+  border: 'rgba(255, 255, 255, 0.1)',
+  borderDark: 'rgba(255, 255, 255, 0.16)',
   
   // Dark mode palette
-  darkBackground: '#0F1419',
-  darkSurface: '#1C1E23',
-  darkSurfaceLight: '#2D3139',
+  darkBackground: '#0D1117',
+  darkSurface: '#161B22',
+  darkSurfaceLight: '#21262D',
   darkText: '#FFFFFF',
   darkTextSecondary: '#9CA3AF',
-  darkBorder: '#374151',
+  darkBorder: 'rgba(255, 255, 255, 0.1)',
 } as const;
 
 export type ColorKey = keyof typeof colors;

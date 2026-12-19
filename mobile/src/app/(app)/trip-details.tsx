@@ -1,9 +1,9 @@
 /**
  * Trip Details Screen
- * Comprehensive breakdown of a single trip with map placeholder and stats
+ * Comprehensive breakdown of a single trip with map surface and stats — Frosted Dark redesign
  */
 
-import React, { useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -11,10 +11,14 @@ import {
   ScrollView,
   Pressable,
   Alert,
+  ActivityIndicator,
+  Animated,
+  Easing,
+  useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MOCK_TRIPS } from '@/constants/mock-trips';
 import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
@@ -27,23 +31,162 @@ import {
   getDrivingStatusColor,
   getSafetyScoreColor,
 } from '@/utils/trip-utils';
+import { useAuth } from '@/context/AuthContext';
+import { TripsService, TripDetailsResponse } from '@/services/trips.service';
+import MapSurface from '@/components/map-surface';
+
+const DEEP_TEAL = '#142627';
+const FROST_CARD = 'rgba(228, 238, 236, 0.14)';
+const FROST_PILL = 'rgba(235, 244, 242, 0.18)';
+const FROST_BORDER = 'rgba(255, 255, 255, 0.16)';
 
 export default function TripDetailsScreen() {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isCompact = width < 370;
+  const horizontalPadding = isCompact ? spacing.sm + 4 : spacing.md;
+  const contentWidth = Math.max(0, Math.min(width, 720) - horizontalPadding * 2);
+  const statCellWidth = (contentWidth - spacing.sm) / 2;
+  const mapHeight = Math.min(280, Math.max(168, contentWidth * 0.56));
+
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const router = useRouter();
+  const { token } = useAuth();
 
-  const trip = useMemo(
-    () => MOCK_TRIPS.find((t) => t.id === tripId),
-    [tripId]
-  );
+  const [dbTrip, setDbTrip] = useState<TripDetailsResponse['trip'] | null>(null);
+  const [resolvedKey, setResolvedKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  if (!trip) {
+  const [contentOpacity] = useState(() => new Animated.Value(0));
+  const [contentTranslateY] = useState(() => new Animated.Value(16));
+
+  const requestKey = `${tripId ?? ''}|${token ?? ''}`;
+  const loading = Boolean(tripId && token && resolvedKey !== requestKey);
+
+  // Fetch trip and its GPS points (from trip_points table) from database
+  useEffect(() => {
+    if (!tripId || !token) {
+      return;
+    }
+
+    let cancelled = false;
+
+    TripsService.getTripDetails(tripId, token)
+      .then((data) => {
+        if (cancelled) return;
+        setDbTrip(data);
+        setError(null);
+        setResolvedKey(requestKey);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn('Failed to fetch trip from database:', message);
+        const mock = MOCK_TRIPS.find((t) => t.id === tripId);
+        setDbTrip(null);
+        setError(mock ? null : 'تعذر استيراد بيانات الرحلة من قاعدة البيانات');
+        setResolvedKey(requestKey);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tripId, token, requestKey]);
+
+  useEffect(() => {
+    if (loading) return;
+    Animated.parallel([
+      Animated.timing(contentOpacity, {
+        toValue: 1,
+        duration: 420,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentTranslateY, {
+        toValue: 0,
+        duration: 420,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [loading, contentOpacity, contentTranslateY]);
+
+  const points = useMemo(() => dbTrip?.points || [], [dbTrip]);
+
+  const trip = useMemo(() => {
+    if (dbTrip) {
+      const p = dbTrip.points || [];
+      const originName =
+        p.length > 0
+          ? `${p[0].latitude.toFixed(4)}, ${p[0].longitude.toFixed(4)}`
+          : 'نقطة الانطلاق';
+      const destName =
+        p.length > 0
+          ? `${p[p.length - 1].latitude.toFixed(4)}, ${p[p.length - 1].longitude.toFixed(4)}`
+          : 'نقطة الوصول';
+      const score = Number(dbTrip.drivingScore ?? 85);
+
+      return {
+        id: dbTrip.id,
+        date: new Date(dbTrip.startedAt),
+        endedDate: dbTrip.endedAt ? new Date(dbTrip.endedAt) : null,
+        origin: { name: originName, address: 'بداية مسار القيادة' },
+        destination: { name: destName, address: 'نهاية مسار القيادة' },
+        distanceKm: Number(dbTrip.distanceKm ?? 0),
+        durationMinutes: Number(dbTrip.durationMin ?? 0),
+        averageSpeedKmh: Number(dbTrip.avgSpeed ?? 0),
+        maxSpeedKmh: Number(dbTrip.maxSpeed ?? 0),
+        safetyScore: score,
+        drivingStatus: (score >= 90 ? 'excellent' : score >= 75 ? 'safe' : 'caution') as
+          | 'excellent'
+          | 'safe'
+          | 'caution',
+        speedWarnings: Number(dbTrip.speedViolations ?? 0),
+        camerasEncountered: 0,
+        roadEvents: 0,
+        pointsCount: p.length,
+      };
+    }
+
+    const mock = MOCK_TRIPS.find((t) => t.id === tripId) || MOCK_TRIPS[0];
+    return {
+      ...mock,
+      endedDate: null,
+      pointsCount: 0,
+    };
+  }, [dbTrip, tripId]);
+
+  const routeGeometry = useMemo(() => {
+    if (points.length < 2) return undefined;
+    return points.map((pt) => ({
+      latitude: pt.latitude,
+      longitude: pt.longitude,
+    }));
+  }, [points]);
+
+  if (loading) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <View style={styles.loaderContainer}>
+          <View style={styles.loaderCard}>
+            <ActivityIndicator size="large" color={colors.white} />
+          </View>
+          <Text style={styles.loaderText}>جاري استيراد نقاط الرحلة من قاعدة البيانات...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error && !trip) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
         <View style={styles.notFound}>
           <Ionicons name="alert-circle-outline" size={56} color={colors.error} />
-          <Text style={styles.notFoundText}>لم يتم العثور على الرحلة</Text>
-          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Text style={styles.notFoundText}>{error}</Text>
+          <Pressable
+            onPress={() => router.back()}
+            style={({ pressed }) => [styles.backBtn, pressed && styles.pressedSoft]}
+          >
             <Text style={styles.backBtnText}>رجوع</Text>
           </Pressable>
         </View>
@@ -53,171 +196,235 @@ export default function TripDetailsScreen() {
 
   const statusColor = getDrivingStatusColor(trip.drivingStatus);
   const scoreColor = getSafetyScoreColor(trip.safetyScore);
+  const bottomPadding = Math.max(insets.bottom, 12) + 28;
 
   const handleReplay = () => {
     Alert.alert(
-      'إعادة تشغيل الرحلة 🗺️',
-      'هذه الميزة قيد التطوير. ستتمكن قريباً من مشاهدة مسار رحلتك بالكامل بشكل تفاعلي.',
+      'مسار الرحلة المستورد 🗺️',
+      `تم تسجيل ${points.length} نقطة تتبع في جدول trip_points على قاعدة البيانات.\nالمسافة: ${trip.distanceKm} كم\nالمدة: ${trip.durationMinutes} دقيقة`,
       [{ text: 'حسناً' }]
     );
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backButton} accessibilityLabel="Go back">
-          <Ionicons name="chevron-forward" size={24} color={colors.white} />
+      <View style={[styles.header, { paddingHorizontal: horizontalPadding }]}>
+        <Pressable
+          onPress={() => router.back()}
+          style={({ pressed }) => [styles.backButton, pressed && styles.pressedSoft]}
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="chevron-forward" size={22} color={colors.white} />
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.headerTitle}>تفاصيل الرحلة</Text>
-          <Text style={styles.headerSub}>{formatDateAr(trip.date)} - {formatTime(trip.date)}</Text>
+          <Text style={styles.headerSub}>
+            {formatDateAr(trip.date)} - {formatTime(trip.date)}
+          </Text>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-
-        {/* Mock Map Placeholder */}
-        <View style={styles.mapPlaceholder}>
-          <View style={styles.mapGrid} />
-
-          {/* Origin Pin */}
-          <View style={[styles.mapPin, { top: '65%', left: '40%' }]}>
-            <View style={styles.pinDot} />
-          </View>
-
-          {/* Destination Pin */}
-          <View style={[styles.mapPin, { top: '22%', left: '55%' }]}>
-            <View style={[styles.pinDot, { backgroundColor: statusColor }]} />
-          </View>
-
-          {/* Map label */}
-          <View style={styles.mapLabel}>
-            <Ionicons name="map" size={13} color={colors.primary} />
-            <Text style={styles.mapLabelText}>معاينة المسار</Text>
-          </View>
-        </View>
-
-        {/* Route Summary */}
-        <View style={styles.routeCard}>
-          {/* Origin */}
-          <View style={styles.routeRow}>
-            <View style={styles.routeIconCol}>
-              <View style={styles.routeOriginDot} />
-            </View>
-            <View style={styles.routeTextCol}>
-              <Text style={styles.routePointLabel}>نقطة الانطلاق</Text>
-              <Text style={styles.routePointName}>{trip.origin.name}</Text>
-              {trip.origin.address && (
-                <Text style={styles.routePointAddress}>{trip.origin.address}</Text>
-              )}
-            </View>
-          </View>
-
-          <View style={styles.routeConnector}>
-            <View style={styles.routeConnectorLine} />
-            <View style={styles.routeConnectorBadge}>
-              <Text style={styles.routeConnectorText}>
-                {trip.distanceKm} كم · {formatDuration(trip.durationMinutes)}
-              </Text>
-            </View>
-            <View style={styles.routeConnectorLine} />
-          </View>
-
-          {/* Destination */}
-          <View style={styles.routeRow}>
-            <View style={styles.routeIconCol}>
-              <View style={[styles.routeDestDot, { backgroundColor: statusColor }]} />
-            </View>
-            <View style={styles.routeTextCol}>
-              <Text style={styles.routePointLabel}>الوجهة</Text>
-              <Text style={styles.routePointName}>{trip.destination.name}</Text>
-              {trip.destination.address && (
-                <Text style={styles.routePointAddress}>{trip.destination.address}</Text>
-              )}
-            </View>
-          </View>
-        </View>
-
-        {/* Safety Score Banner */}
-        <View style={[styles.scoreBanner, { borderColor: scoreColor }]}>
-          <View style={styles.scoreBannerLeft}>
-            <Text style={[styles.scoreBannerNumber, { color: scoreColor }]}>{trip.safetyScore}</Text>
-            <Text style={styles.scoreBannerLabel}>/ 100</Text>
-          </View>
-          <View>
-            <Text style={styles.scoreBannerTitle}>مؤشر القيادة الآمنة</Text>
-            <View style={[styles.statusPill, { backgroundColor: `${statusColor}15` }]}>
-              <Text style={[styles.statusPillText, { color: statusColor }]}>
-                {getDrivingStatusLabel(trip.drivingStatus)}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Stats Grid */}
-        <Text style={styles.sectionTitle}>إحصائيات الرحلة</Text>
-        <View style={styles.statsGrid}>
-          <StatCell icon="speedometer" label="متوسط السرعة" value={`${trip.averageSpeedKmh} كم/س`} color={colors.primary} />
-          <StatCell icon="flash" label="أقصى سرعة" value={`${trip.maxSpeedKmh} كم/س`} color={colors.error} />
-          <StatCell icon="time" label="مدة الرحلة" value={formatDuration(trip.durationMinutes)} color={colors.info} />
-          <StatCell icon="trail-sign" label="المسافة" value={`${trip.distanceKm} كم`} color={colors.success} />
-        </View>
-
-        {/* Events Section */}
-        <Text style={styles.sectionTitle}>أحداث الطريق</Text>
-        <View style={styles.eventsCard}>
-          <EventRow
-            icon="warning"
-            label="تحذيرات السرعة"
-            value={trip.speedWarnings}
-            color={trip.speedWarnings === 0 ? colors.success : colors.warning}
-          />
-          <EventRow
-            icon="camera"
-            label="كاميرات المرور"
-            value={trip.camerasEncountered}
-            color={colors.info}
-          />
-          <EventRow
-            icon="alert-circle"
-            label="أحداث الطريق"
-            value={trip.roadEvents}
-            color={trip.roadEvents === 0 ? colors.success : colors.error}
-          />
-        </View>
-
-        {/* Replay Button */}
-        <Pressable
-          onPress={handleReplay}
-          style={({ pressed }) => [styles.replayBtn, pressed && styles.replayBtnPressed]}
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingHorizontal: horizontalPadding,
+            paddingBottom: bottomPadding,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View
+          style={{
+            opacity: contentOpacity,
+            transform: [{ translateY: contentTranslateY }],
+          }}
         >
-          <Ionicons name="play-circle" size={22} color={colors.white} style={{ marginLeft: spacing.sm }} />
-          <Text style={styles.replayBtnText}>إعادة تشغيل الرحلة</Text>
-          <View style={styles.comingSoonBadge}>
-            <Text style={styles.comingSoonText}>قريباً</Text>
-          </View>
-        </Pressable>
+          {/* Real Map Surface rendered from trip_points */}
+          {points.length >= 2 ? (
+            <View style={[styles.mapContainer, { height: mapHeight }]}>
+              <MapSurface
+                startLocation={{
+                  id: 'start-point',
+                  name: 'نقطة الانطلاق',
+                  nameAr: 'نقطة الانطلاق',
+                  nameEn: 'Start Point',
+                  latitude: points[0].latitude,
+                  longitude: points[0].longitude,
+                }}
+                destination={{
+                  id: 'dest-point',
+                  name: 'نقطة الوصول',
+                  nameAr: 'نقطة الوصول',
+                  nameEn: 'Destination',
+                  latitude: points[points.length - 1].latitude,
+                  longitude: points[points.length - 1].longitude,
+                }}
+                routeGeometry={routeGeometry}
+              />
+              <View style={styles.mapLabel}>
+                <Ionicons name="location" size={13} color="#DCEAE8" />
+                <Text style={styles.mapLabelText}>
+                  {points.length} نقطة مسار (جدول trip_points)
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <View style={[styles.mapPlaceholder, { height: mapHeight }]}>
+              <View style={[styles.mapPin, { top: '50%', left: '50%' }]}>
+                <View style={[styles.pinDot, { backgroundColor: statusColor }]} />
+              </View>
+              <View style={styles.mapLabel}>
+                <Ionicons name="map" size={13} color="#DCEAE8" />
+                <Text style={styles.mapLabelText}>
+                  {points.length === 1 ? 'نقطة GPS واحدة في قاعدة البيانات' : 'معاينة المسار'}
+                </Text>
+              </View>
+            </View>
+          )}
 
+          {/* Route Summary */}
+          <View style={styles.routeCard}>
+            <View style={styles.routeRow}>
+              <View style={styles.routeIconCol}>
+                <View style={styles.routeOriginDot} />
+              </View>
+              <View style={styles.routeTextCol}>
+                <Text style={styles.routePointLabel}>نقطة الانطلاق</Text>
+                <Text style={styles.routePointName}>{trip.origin.name}</Text>
+                <Text style={styles.routePointAddress}>{formatTime(trip.date)}</Text>
+              </View>
+            </View>
+
+            <View style={styles.routeConnector}>
+              <View style={styles.routeConnectorLine} />
+              <View style={styles.routeConnectorBadge}>
+                <Text style={styles.routeConnectorText}>
+                  {trip.distanceKm} كم · {formatDuration(trip.durationMinutes)}
+                </Text>
+              </View>
+              <View style={styles.routeConnectorLine} />
+            </View>
+
+            <View style={styles.routeRow}>
+              <View style={styles.routeIconCol}>
+                <View style={[styles.routeDestDot, { backgroundColor: statusColor }]} />
+              </View>
+              <View style={styles.routeTextCol}>
+                <Text style={styles.routePointLabel}>نقطة الوصول</Text>
+                <Text style={styles.routePointName}>{trip.destination.name}</Text>
+                <Text style={styles.routePointAddress}>
+                  {trip.endedDate ? formatTime(trip.endedDate) : 'تم الوصول'}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Safety Score Banner */}
+          <View style={[styles.scoreBanner, { borderColor: `${scoreColor}88` }]}>
+            <View style={styles.scoreBannerLeft}>
+              <Text style={[styles.scoreBannerNumber, { color: scoreColor }]}>
+                {trip.safetyScore}
+              </Text>
+              <Text style={styles.scoreBannerLabel}>/ 100</Text>
+            </View>
+            <View style={styles.scoreBannerRight}>
+              <Text style={styles.scoreBannerTitle}>مؤشر القيادة الآمنة</Text>
+              <View style={[styles.statusPill, { backgroundColor: `${statusColor}24` }]}>
+                <Text style={[styles.statusPillText, { color: statusColor }]}>
+                  {getDrivingStatusLabel(trip.drivingStatus)}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Stats Grid */}
+          <Text style={styles.sectionTitle}>إحصائيات الرحلة (من قاعدة البيانات)</Text>
+          <View style={styles.statsGrid}>
+            <StatCell
+              width={statCellWidth}
+              icon="speedometer"
+              label="متوسط السرعة"
+              value={`${trip.averageSpeedKmh} كم/س`}
+              color={colors.primary}
+            />
+            <StatCell
+              width={statCellWidth}
+              icon="flash"
+              label="أقصى سرعة"
+              value={`${trip.maxSpeedKmh} كم/س`}
+              color={colors.error}
+            />
+            <StatCell
+              width={statCellWidth}
+              icon="time"
+              label="مدة الرحلة"
+              value={formatDuration(trip.durationMinutes)}
+              color={colors.info}
+            />
+            <StatCell
+              width={statCellWidth}
+              icon="trail-sign"
+              label="المسافة"
+              value={`${trip.distanceKm} كم`}
+              color={colors.success}
+            />
+          </View>
+
+          {/* Events Section */}
+          <Text style={styles.sectionTitle}>بيانات التتبع ونقاط الـ GPS</Text>
+          <View style={styles.eventsCard}>
+            <EventRow
+              icon="location"
+              label="نقاط الـ GPS المسجلة (trip_points)"
+              value={trip.pointsCount}
+              color={colors.primary}
+            />
+            <EventRow
+              icon="warning"
+              label="مخالفات السرعة المسجلة"
+              value={trip.speedWarnings}
+              color={trip.speedWarnings === 0 ? colors.success : colors.warning}
+              isLast
+            />
+          </View>
+
+          {/* Replay Button */}
+          <Pressable
+            onPress={handleReplay}
+            style={({ pressed }) => [styles.replayBtn, pressed && styles.replayBtnPressed]}
+          >
+            <Ionicons
+              name="information-circle"
+              size={22}
+              color={colors.white}
+              style={{ marginLeft: spacing.xs }}
+            />
+            <Text style={styles.replayBtnText}>تفاصيل التتبع ونقاط المسار</Text>
+          </Pressable>
+        </Animated.View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 function StatCell({
+  width,
   icon,
   label,
   value,
   color,
 }: {
+  width: number;
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   value: string;
   color: string;
 }) {
   return (
-    <View style={statStyles.cell}>
-      <View style={[statStyles.iconBox, { backgroundColor: `${color}12` }]}>
+    <View style={[statStyles.cell, { width }]}>
+      <View style={[statStyles.iconBox, { backgroundColor: `${color}22` }]}>
         <Ionicons name={icon} size={20} color={color} />
       </View>
       <Text style={statStyles.value}>{value}</Text>
@@ -231,15 +438,17 @@ function EventRow({
   label,
   value,
   color,
+  isLast = false,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   value: number;
   color: string;
+  isLast?: boolean;
 }) {
   return (
-    <View style={eventStyles.row}>
-      <View style={[eventStyles.iconBox, { backgroundColor: `${color}12` }]}>
+    <View style={[eventStyles.row, isLast && eventStyles.rowLast]}>
+      <View style={[eventStyles.iconBox, { backgroundColor: `${color}22` }]}>
         <Ionicons name={icon} size={18} color={color} />
       </View>
       <Text style={eventStyles.label}>{label}</Text>
@@ -251,42 +460,74 @@ function EventRow({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.surfaceLight,
+    backgroundColor: DEEP_TEAL,
+  },
+  loaderContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.xl,
+  },
+  loaderCard: {
+    width: 72,
+    height: 72,
+    borderRadius: 22,
+    backgroundColor: FROST_CARD,
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loaderText: {
+    ...typography.bodyMedium,
+    color: '#DCEAE8',
+    textAlign: 'center',
   },
   notFound: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.md,
+    padding: spacing.lg,
   },
   notFoundText: {
     ...typography.heading3,
-    color: colors.text,
+    color: colors.white,
+    textAlign: 'center',
   },
   backBtn: {
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.primary,
-    borderRadius: 12,
+    paddingVertical: spacing.sm + 2,
+    backgroundColor: FROST_PILL,
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
+    borderRadius: 14,
   },
   backBtnText: {
     color: colors.white,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
   header: {
-    backgroundColor: colors.darkNavy,
-    paddingHorizontal: spacing.lg,
+    backgroundColor: '#172A2B',
     paddingVertical: spacing.md,
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: spacing.md,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: FROST_PILL,
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -301,40 +542,44 @@ const styles = StyleSheet.create({
   },
   headerSub: {
     ...typography.caption,
-    color: 'rgba(255,255,255,0.6)',
+    color: '#DCEAE8',
     marginTop: 2,
   },
   content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
+    paddingTop: spacing.md,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
   },
-  mapPlaceholder: {
-    height: 180,
-    backgroundColor: '#0F1419',
-    borderRadius: 20,
-    marginBottom: spacing.lg,
+  mapContainer: {
+    borderRadius: 22,
+    marginBottom: spacing.md,
     overflow: 'hidden',
     position: 'relative',
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
   },
-  mapGrid: {
-    ...StyleSheet.absoluteFill,
-    opacity: 0.15,
+  mapPlaceholder: {
+    backgroundColor: '#101F20',
+    borderRadius: 22,
+    marginBottom: spacing.md,
+    overflow: 'hidden',
+    position: 'relative',
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
   },
   mapPin: {
     position: 'absolute',
     alignItems: 'center',
+    marginLeft: -7,
+    marginTop: -7,
   },
   pinDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: colors.darkNavy,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
     borderWidth: 2.5,
     borderColor: colors.white,
-    shadowColor: colors.black,
-    shadowOpacity: 0.4,
-    shadowRadius: 4,
-    elevation: 3,
   },
   mapLabel: {
     position: 'absolute',
@@ -342,28 +587,26 @@ const styles = StyleSheet.create({
     right: spacing.sm,
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    backgroundColor: 'rgba(15,20,25,0.85)',
+    backgroundColor: 'rgba(23, 42, 43, 0.88)',
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    borderRadius: 8,
+    borderRadius: 10,
     gap: 4,
   },
   mapLabelText: {
-    color: 'rgba(255,255,255,0.7)',
+    color: '#DCEAE8',
     fontSize: 10,
     fontWeight: '600',
   },
   routeCard: {
-    backgroundColor: colors.white,
-    borderRadius: 18,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
+    backgroundColor: FROST_CARD,
+    borderRadius: 22,
+    padding: spacing.md + 2,
+    marginBottom: spacing.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: colors.black,
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: FROST_BORDER,
   },
   routeRow: {
     flexDirection: 'row-reverse',
@@ -372,15 +615,15 @@ const styles = StyleSheet.create({
   },
   routeIconCol: {
     alignItems: 'center',
-    paddingTop: 4,
+    paddingTop: 5,
   },
   routeOriginDot: {
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: colors.darkNavy,
+    backgroundColor: '#DCEAE8',
     borderWidth: 2,
-    borderColor: colors.border,
+    borderColor: DEEP_TEAL,
   },
   routeDestDot: {
     width: 12,
@@ -393,92 +636,98 @@ const styles = StyleSheet.create({
   },
   routePointLabel: {
     fontSize: 10,
-    color: colors.textSecondary,
+    color: '#DCEAE8',
     fontWeight: '700',
     marginBottom: 2,
   },
   routePointName: {
     ...typography.bodyMedium,
-    color: colors.darkNavy,
+    color: colors.white,
     fontWeight: '700',
   },
   routePointAddress: {
     ...typography.caption,
-    color: colors.textSecondary,
+    color: 'rgba(220, 234, 232, 0.72)',
     marginTop: 2,
   },
   routeConnector: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     marginVertical: spacing.sm,
-    paddingRight: 5, // align with route dots column
+    paddingRight: 5,
   },
   routeConnectorLine: {
     flex: 1,
     height: 1,
-    backgroundColor: colors.border,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
   },
   routeConnectorBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    backgroundColor: colors.lightGray,
-    borderRadius: 20,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    backgroundColor: FROST_PILL,
+    borderRadius: 999,
     marginHorizontal: spacing.sm,
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
   },
   routeConnectorText: {
     fontSize: 10,
-    color: colors.textSecondary,
+    color: colors.white,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   scoreBanner: {
-    backgroundColor: colors.white,
-    borderRadius: 18,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
+    backgroundColor: FROST_CARD,
+    borderRadius: 22,
+    padding: spacing.md + 2,
+    marginBottom: spacing.md,
     borderWidth: 1.5,
     flexDirection: 'row-reverse',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.md,
-    shadowColor: colors.black,
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
   },
   scoreBannerLeft: {
     flexDirection: 'row',
     alignItems: 'flex-end',
   },
   scoreBannerNumber: {
-    fontSize: 44,
+    fontSize: 42,
     fontWeight: '900',
     lineHeight: 46,
+    fontVariant: ['tabular-nums'],
   },
   scoreBannerLabel: {
     ...typography.bodyMedium,
-    color: colors.textSecondary,
+    color: '#DCEAE8',
     marginBottom: 4,
+    marginLeft: 4,
     fontWeight: '600',
+  },
+  scoreBannerRight: {
+    alignItems: 'flex-end',
+    flex: 1,
   },
   scoreBannerTitle: {
     ...typography.bodyMedium,
-    color: colors.darkNavy,
+    color: colors.white,
     fontWeight: '700',
     textAlign: 'right',
     marginBottom: spacing.xs,
   },
   statusPill: {
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.sm + 2,
     paddingVertical: 4,
-    borderRadius: 20,
-    alignSelf: 'flex-end',
+    borderRadius: 999,
   },
   statusPillText: {
     fontSize: 11,
     fontWeight: '800',
   },
   sectionTitle: {
-    ...typography.label,
-    color: colors.textSecondary,
+    ...typography.bodyMedium,
+    color: colors.white,
+    fontWeight: '700',
     textAlign: 'right',
     marginBottom: spacing.sm,
     marginTop: spacing.xs,
@@ -487,82 +736,68 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   eventsCard: {
-    backgroundColor: colors.white,
-    borderRadius: 18,
+    backgroundColor: FROST_CARD,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: FROST_BORDER,
     overflow: 'hidden',
     marginBottom: spacing.lg,
   },
   replayBtn: {
-    height: 52,
-    backgroundColor: colors.darkNavy,
-    borderRadius: 14,
+    height: 54,
+    backgroundColor: FROST_PILL,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.26)',
+    borderRadius: 18,
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
-    shadowColor: colors.darkNavy,
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    gap: spacing.xs,
   },
   replayBtnPressed: {
-    opacity: 0.8,
+    opacity: 0.82,
   },
   replayBtnText: {
     color: colors.white,
     ...typography.bodyMedium,
-    fontWeight: 'bold',
-  },
-  comingSoonBadge: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  comingSoonText: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 10,
     fontWeight: '700',
+  },
+  pressedSoft: {
+    opacity: 0.8,
   },
 });
 
 const statStyles = StyleSheet.create({
   cell: {
-    width: '47%',
-    backgroundColor: colors.white,
-    borderRadius: 16,
+    backgroundColor: FROST_CARD,
+    borderRadius: 18,
     padding: spacing.md,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: colors.black,
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    elevation: 1,
+    borderColor: FROST_BORDER,
     gap: 4,
   },
   iconBox: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
   },
   value: {
     ...typography.bodyMedium,
-    color: colors.darkNavy,
+    color: colors.white,
     fontWeight: '800',
     textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
   label: {
     fontSize: 10,
-    color: colors.textSecondary,
+    color: '#DCEAE8',
     fontWeight: '600',
     textAlign: 'center',
   },
@@ -574,27 +809,32 @@ const eventStyles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md + 2,
     borderBottomWidth: 1,
-    borderBottomColor: colors.lightGray,
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  rowLast: {
+    borderBottomWidth: 0,
   },
   iconBox: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: {
     flex: 1,
     ...typography.bodyMedium,
-    color: colors.darkNavy,
+    color: colors.white,
     textAlign: 'right',
+    fontWeight: '600',
   },
   value: {
     fontSize: 20,
     fontWeight: '900',
     minWidth: 28,
     textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
 });

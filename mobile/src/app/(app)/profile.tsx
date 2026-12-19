@@ -11,9 +11,10 @@ import {
   Pressable,
   ScrollView,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Screen } from '@/components/layout/Screen';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'expo-router';
 import { colors } from '@/constants/colors';
@@ -27,9 +28,18 @@ interface MenuOption {
   onPress: () => void;
 }
 
+const FROST_CARD = 'rgba(228, 238, 236, 0.14)';
+const FROST_PILL = 'rgba(235, 244, 242, 0.18)';
+const FROST_BORDER = 'rgba(255, 255, 255, 0.16)';
+const DEEP_TEAL = '#142627';
+
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+
+  const isCompact = width < 370;
 
   const handleLogout = async () => {
     await logout();
@@ -69,182 +79,318 @@ export default function ProfileScreen() {
 
   const displayName = user?.name || 'عبدالله';
   const displayEmail = user?.email || 'abdullah@appcar.com';
+  const topScrollPadding = Math.max(insets.top, spacing.sm);
+  const bottomScrollPadding = Math.max(insets.bottom, 12) + 96;
 
   return (
-    <Screen scrollable={true} backgroundColor={colors.surfaceLight}>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        {/* User Card */}
-        <View style={styles.userCard}>
-          <View style={styles.avatarContainer}>
-            <Ionicons name="person" size={44} color={colors.white} />
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.container,
+          {
+            paddingHorizontal: isCompact ? spacing.sm + 4 : spacing.md,
+            paddingTop: topScrollPadding,
+            paddingBottom: bottomScrollPadding,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top Header Bar */}
+        <View style={styles.topBar}>
+          <View style={styles.topBarSpacer} />
+          <Text style={styles.topBarTitle}>الملف الشخصي</Text>
+          <Pressable
+            onPress={() => handleMenuPress('الإعدادات')}
+            style={({ pressed }) => [
+              styles.topActionBtn,
+              pressed && styles.pressedSoft,
+            ]}
+          >
+            <Ionicons name="settings-outline" size={18} color={colors.white} />
+          </Pressable>
+        </View>
+
+        {/* Hero Profile Card */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroTopRow}>
+            <View style={styles.avatarContainer}>
+              <Ionicons name="person" size={32} color={colors.white} />
+            </View>
+            <View style={styles.userMeta}>
+              <Text style={styles.userName} numberOfLines={1}>
+                {displayName}
+              </Text>
+              <Text style={styles.userEmail} numberOfLines={1}>
+                {displayEmail}
+              </Text>
+            </View>
           </View>
-          <Text style={styles.userName}>{displayName}</Text>
-          <Text style={styles.userEmail}>{displayEmail}</Text>
+
+          {/* Compact Driving Context Pills (non-duplicated with stats below) */}
+          <View style={styles.heroPillsRow}>
+            <View style={styles.heroMiniPill}>
+              <Ionicons name="shield-checkmark-outline" size={14} color={colors.success} />
+              <Text style={styles.heroMiniText}>حالة الحساب: نشط</Text>
+            </View>
+            <View style={styles.heroMiniPill}>
+              <Ionicons name="navigate-outline" size={14} color="#DCEAE8" />
+              <Text style={styles.heroMiniText}>وضع القيادة: جاهز</Text>
+            </View>
+          </View>
         </View>
 
         {/* Safety Score Section */}
         <View style={styles.scoreCard}>
-          <View style={styles.scoreHeader}>
-            <Ionicons name="shield-checkmark" size={22} color={colors.success} />
-            <Text style={styles.scoreTitle}>مؤشر القيادة الآمنة</Text>
+          <View style={styles.scoreHeaderRow}>
+            <View style={styles.scoreHeader}>
+              <View style={styles.scoreIconBox}>
+                <Ionicons name="shield-checkmark" size={19} color={colors.success} />
+              </View>
+              <Text style={styles.scoreTitle}>مؤشر القيادة الآمنة</Text>
+            </View>
+            <View style={styles.scoreValueContainer}>
+              <Text style={styles.scoreSubtext}>/ 100</Text>
+              <Text style={styles.scoreNumber}>88</Text>
+            </View>
           </View>
-          <View style={styles.scoreValueContainer}>
-            <Text style={styles.scoreSubtext}>/ 100</Text>
-            <Text style={styles.scoreNumber}>88</Text>
-          </View>
-          {/* Progress Bar */}
+
           <View style={styles.progressBarBg}>
             <View style={[styles.progressBarFill, { width: '88%' }]} />
           </View>
-          <Text style={styles.scoreFeedback}>قيادتك ممتازة وآمنة جداً! استمر على هذا الأداء 👍</Text>
+
+          <Text style={styles.scoreFeedback}>
+            قيادتك ممتازة وآمنة جداً! استمر على هذا الأداء 👍
+          </Text>
         </View>
 
         {/* Driving Stats Section */}
         <View style={styles.statsSection}>
           <Text style={styles.sectionTitle}>إحصائيات القيادة</Text>
           <View style={styles.statsGrid}>
-            {/* Stat 1 */}
             <View style={styles.statCard}>
-              <View style={[styles.statIconCircle, { backgroundColor: 'rgba(0, 122, 255, 0.1)' }]}>
-                <Ionicons name="car-sport" size={22} color={colors.primary} />
+              <View style={[styles.statIconCircle, { backgroundColor: 'rgba(0, 122, 255, 0.2)' }]}>
+                <Ionicons name="car-sport" size={20} color={colors.primary} />
               </View>
-              <Text style={styles.statLabel}>إجمالي الرحلات</Text>
               <Text style={styles.statValue}>24</Text>
+              <Text style={styles.statLabel}>إجمالي الرحلات</Text>
             </View>
 
-            {/* Stat 2 */}
             <View style={styles.statCard}>
-              <View style={[styles.statIconCircle, { backgroundColor: 'rgba(16, 185, 129, 0.1)' }]}>
-                <Ionicons name="trail-sign" size={22} color={colors.success} />
+              <View style={[styles.statIconCircle, { backgroundColor: 'rgba(16, 185, 129, 0.2)' }]}>
+                <Ionicons name="trail-sign" size={20} color={colors.success} />
               </View>
-              <Text style={styles.statLabel}>إجمالي المسافة</Text>
               <Text style={styles.statValue}>426 كم</Text>
+              <Text style={styles.statLabel}>إجمالي المسافة</Text>
             </View>
 
-            {/* Stat 3 */}
             <View style={styles.statCard}>
-              <View style={[styles.statIconCircle, { backgroundColor: 'rgba(245, 158, 11, 0.1)' }]}>
-                <Ionicons name="time" size={22} color={colors.warning} />
+              <View style={[styles.statIconCircle, { backgroundColor: 'rgba(245, 158, 11, 0.2)' }]}>
+                <Ionicons name="time" size={20} color={colors.warning} />
               </View>
-              <Text style={styles.statLabel}>وقت القيادة</Text>
               <Text style={styles.statValue}>18س و 32د</Text>
+              <Text style={styles.statLabel}>وقت القيادة</Text>
             </View>
           </View>
         </View>
 
         {/* Settings Menu Options */}
         <View style={styles.menuSection}>
-          {menuOptions.map((opt) => (
-            <Pressable
-              key={opt.id}
-              onPress={opt.onPress}
-              style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
-            >
-              <Ionicons name="chevron-back" size={18} color={colors.textSecondary} />
-              <View style={styles.menuItemContent}>
-                <Text style={styles.menuItemLabel}>{opt.labelAr}</Text>
-                <View style={styles.menuIconContainer}>
-                  <Ionicons name={opt.icon} size={20} color={colors.darkNavy} />
+          <Text style={styles.sectionTitle}>إعدادات الحساب</Text>
+          <View style={styles.menuList}>
+            {menuOptions.map((opt) => (
+              <Pressable
+                key={opt.id}
+                onPress={opt.onPress}
+                style={({ pressed }) => [
+                  styles.menuItem,
+                  pressed && styles.pressedSoft,
+                ]}
+              >
+                <Ionicons name="chevron-back" size={18} color={colors.textSecondary} />
+                <View style={styles.menuItemContent}>
+                  <Text style={styles.menuItemLabel}>{opt.labelAr}</Text>
+                  <View style={styles.menuIconContainer}>
+                    <Ionicons name={opt.icon} size={19} color={colors.white} />
+                  </View>
                 </View>
-              </View>
-            </Pressable>
-          ))}
+              </Pressable>
+            ))}
+          </View>
         </View>
 
         {/* Logout Button */}
         <Pressable
           onPress={handleLogout}
-          style={({ pressed }) => [styles.logoutBtn, pressed && styles.logoutBtnPressed]}
+          style={({ pressed }) => [
+            styles.logoutBtn,
+            pressed && styles.logoutBtnPressed,
+          ]}
         >
-          <Ionicons name="log-out-outline" size={20} color={colors.error} style={{ marginLeft: 8 }} />
+          <Ionicons
+            name="log-out-outline"
+            size={20}
+            color={colors.error}
+            style={{ marginLeft: 8 }}
+          />
           <Text style={styles.logoutBtnText}>تسجيل الخروج</Text>
         </Pressable>
       </ScrollView>
-    </Screen>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: DEEP_TEAL,
+  },
   container: {
     alignItems: 'center',
-    paddingBottom: spacing.xxl,
   },
-  userCard: {
+  topBar: {
+    width: '100%',
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing.md,
-    marginBottom: spacing.xl,
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
   },
-  avatarContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.darkNavy,
+  topBarSpacer: {
+    width: 38,
+    height: 38,
+  },
+  topBarTitle: {
+    ...typography.heading2,
+    color: colors.white,
+    fontWeight: '700',
+  },
+  topActionBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: FROST_PILL,
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.black,
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+  },
+  heroCard: {
+    width: '100%',
+    backgroundColor: FROST_CARD,
+    borderRadius: 22,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
     marginBottom: spacing.md,
+  },
+  heroTopRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginBottom: spacing.sm + 4,
+  },
+  avatarContainer: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: FROST_PILL,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  userMeta: {
+    flex: 1,
+    alignItems: 'flex-end',
   },
   userName: {
     ...typography.heading2,
-    color: colors.darkNavy,
+    color: colors.white,
     fontWeight: 'bold',
+    textAlign: 'right',
   },
   userEmail: {
     ...typography.caption,
-    color: colors.textSecondary,
+    color: '#DCEAE8',
     marginTop: 2,
+    textAlign: 'right',
+  },
+  heroPillsRow: {
+    flexDirection: 'row-reverse',
+    gap: spacing.sm,
+  },
+  heroMiniPill: {
+    flex: 1,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderRadius: 14,
+    paddingVertical: spacing.xs + 3,
+    paddingHorizontal: spacing.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
+  },
+  heroMiniText: {
+    fontSize: 11,
+    color: '#DCEAE8',
+    fontWeight: '600',
   },
   scoreCard: {
     width: '100%',
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    padding: spacing.lg,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    shadowColor: colors.black,
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 3,
-    marginBottom: spacing.xl,
+    backgroundColor: FROST_CARD,
+    borderRadius: 22,
+    padding: spacing.md + 2,
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
+    marginBottom: spacing.md,
+  },
+  scoreHeaderRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs + 2,
   },
   scoreHeader: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: spacing.sm,
-    marginBottom: spacing.sm,
+  },
+  scoreIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   scoreTitle: {
     ...typography.bodyMedium,
-    color: colors.darkNavy,
+    color: colors.white,
     fontWeight: 'bold',
   },
   scoreValueContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    justifyContent: 'center',
-    marginVertical: spacing.sm,
   },
   scoreNumber: {
-    fontSize: 48,
+    fontSize: 36,
     fontWeight: '900',
     color: colors.success,
-    lineHeight: 52,
+    lineHeight: 40,
+    fontVariant: ['tabular-nums'],
   },
   scoreSubtext: {
-    ...typography.bodyMedium,
-    color: colors.textSecondary,
+    ...typography.caption,
+    color: '#DCEAE8',
     marginLeft: 4,
-    marginBottom: 6,
+    marginBottom: 4,
     fontWeight: '600',
   },
   progressBarBg: {
     height: 8,
-    backgroundColor: colors.lightGray,
-    borderRadius: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderRadius: 999,
     width: '100%',
     overflow: 'hidden',
     marginVertical: spacing.sm,
@@ -252,7 +398,7 @@ const styles = StyleSheet.create({
   progressBarFill: {
     height: '100%',
     backgroundColor: colors.success,
-    borderRadius: 4,
+    borderRadius: 999,
   },
   scoreFeedback: {
     ...typography.caption,
@@ -263,14 +409,14 @@ const styles = StyleSheet.create({
   },
   statsSection: {
     width: '100%',
-    marginBottom: spacing.xl,
+    marginBottom: spacing.md,
   },
   sectionTitle: {
     ...typography.bodyMedium,
-    color: colors.darkNavy,
+    color: colors.white,
     fontWeight: 'bold',
     textAlign: 'right',
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   statsGrid: {
     flexDirection: 'row-reverse',
@@ -280,58 +426,53 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    backgroundColor: colors.white,
-    borderRadius: 16,
+    backgroundColor: FROST_CARD,
+    borderRadius: 18,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: colors.black,
-    shadowOpacity: 0.02,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: FROST_BORDER,
   },
   statIconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.sm,
   },
-  statLabel: {
-    fontSize: 10,
-    color: colors.textSecondary,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginBottom: 4,
-  },
   statValue: {
     ...typography.bodyMedium,
-    fontWeight: 'bold',
-    color: colors.darkNavy,
+    fontWeight: '800',
+    color: colors.white,
+    marginBottom: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  statLabel: {
+    fontSize: 10,
+    color: '#DCEAE8',
+    fontWeight: '600',
+    textAlign: 'center',
   },
   menuSection: {
     width: '100%',
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    overflow: 'hidden',
-    marginBottom: spacing.xl,
+    marginBottom: spacing.md,
+  },
+  menuList: {
+    gap: spacing.sm,
   },
   menuItem: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.lightGray,
-  },
-  menuItemPressed: {
-    backgroundColor: colors.lightGray,
+    paddingHorizontal: spacing.md,
+    backgroundColor: FROST_CARD,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
   },
   menuItemContent: {
     flexDirection: 'row',
@@ -340,31 +481,35 @@ const styles = StyleSheet.create({
   },
   menuItemLabel: {
     ...typography.bodyMedium,
-    color: colors.darkNavy,
-    fontWeight: '500',
+    color: colors.white,
+    fontWeight: '600',
   },
   menuIconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: colors.lightGray,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: FROST_PILL,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pressedSoft: {
+    opacity: 0.82,
+    backgroundColor: FROST_PILL,
   },
   logoutBtn: {
     width: '100%',
     height: 52,
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1.5,
     borderColor: colors.error,
-    backgroundColor: 'transparent',
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Platform.OS === 'ios' ? spacing.xxl : spacing.md,
+    marginBottom: Platform.OS === 'ios' ? spacing.md : spacing.sm,
   },
   logoutBtnPressed: {
-    backgroundColor: 'rgba(239, 68, 68, 0.05)',
+    backgroundColor: 'rgba(239, 68, 68, 0.22)',
   },
   logoutBtnText: {
     color: colors.error,

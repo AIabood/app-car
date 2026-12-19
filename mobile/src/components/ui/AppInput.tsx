@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 10,
     paddingHorizontal: spacing.md,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
   inputContainerFocused: {
     borderColor: colors.primary,

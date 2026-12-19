@@ -1,21 +1,26 @@
 /**
  * Reports Screen
- * Premium road reports screen in Arabic
+ * Premium road reports screen in Arabic — Frosted Dark redesign with smooth entrance
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   StyleSheet,
   View,
   Text,
+  ScrollView,
+  KeyboardAvoidingView,
   TextInput,
   Pressable,
   ActivityIndicator,
   Keyboard,
   Platform,
+  Animated,
+  Easing,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Screen } from '@/components/layout/Screen';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/constants/colors';
 import { spacing } from '@/constants/spacing';
 import { typography } from '@/constants/typography';
@@ -26,6 +31,11 @@ interface IncidentType {
   icon: keyof typeof Ionicons.glyphMap;
   color: string;
 }
+
+const DEEP_TEAL = '#142627';
+const FROST_CARD = 'rgba(228, 238, 236, 0.14)';
+const FROST_PILL = 'rgba(235, 244, 242, 0.18)';
+const FROST_BORDER = 'rgba(255, 255, 255, 0.16)';
 
 const INCIDENT_TYPES: IncidentType[] = [
   { id: 'accident', labelAr: 'حادث 🚗', icon: 'car-sport', color: colors.error },
@@ -38,9 +48,80 @@ const INCIDENT_TYPES: IncidentType[] = [
 ];
 
 export default function ReportsScreen() {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+
+  const horizontalPadding = width < 370 ? spacing.sm + 4 : spacing.md;
+  const contentWidth = Math.max(0, Math.min(width, 720) - horizontalPadding * 2);
+  const gapSize = width < 370 ? spacing.sm : spacing.md;
+  const cardWidth = width < 360 ? contentWidth : (contentWidth - gapSize) / 2;
+
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [description, setDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [headerOpacity] = useState(() => new Animated.Value(0));
+  const [headerTranslateY] = useState(() => new Animated.Value(16));
+  const [gridOpacity] = useState(() => new Animated.Value(0));
+  const [gridTranslateY] = useState(() => new Animated.Value(20));
+  const [formOpacity] = useState(() => new Animated.Value(0));
+  const [formTranslateY] = useState(() => new Animated.Value(22));
+
+  useEffect(() => {
+    const easeOut = Easing.out(Easing.cubic);
+
+    Animated.stagger(95, [
+      Animated.parallel([
+        Animated.timing(headerOpacity, {
+          toValue: 1,
+          duration: 400,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+        Animated.timing(headerTranslateY, {
+          toValue: 0,
+          duration: 400,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.parallel([
+        Animated.timing(gridOpacity, {
+          toValue: 1,
+          duration: 420,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+        Animated.timing(gridTranslateY, {
+          toValue: 0,
+          duration: 420,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.parallel([
+        Animated.timing(formOpacity, {
+          toValue: 1,
+          duration: 420,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+        Animated.timing(formTranslateY, {
+          toValue: 0,
+          duration: 420,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]).start();
+  }, [
+    headerOpacity,
+    headerTranslateY,
+    gridOpacity,
+    gridTranslateY,
+    formOpacity,
+    formTranslateY,
+  ]);
 
   const handleSubmit = () => {
     if (!selectedType) return;
@@ -53,209 +134,317 @@ export default function ReportsScreen() {
       setIsSubmitting(false);
       const selectedLabel = INCIDENT_TYPES.find((t) => t.id === selectedType)?.labelAr;
       alert(`تم إرسال بلاغك (${selectedLabel}) بنجاح! شكراً لمساعدتك في الحفاظ على سلامة الطرق 🚨`);
-      
+
       // Reset form
       setSelectedType(null);
       setDescription('');
     }, 1500);
   };
 
-  return (
-    <Screen scrollable={true} backgroundColor={colors.surfaceLight}>
-      <View style={styles.header}>
-        <Text style={styles.title}>الإبلاغ عن بلاغ مروري 🚨</Text>
-        <Text style={styles.subtitle}>
-          ساعد السائقين الآخرين من خلال الإبلاغ عن الأحداث والمخاطر على الطريق فوراً.
-        </Text>
-      </View>
+  const bottomPadding = Math.max(insets.bottom, 12) + 28;
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>اختر نوع البلاغ:</Text>
-        <View style={styles.grid}>
-          {INCIDENT_TYPES.map((type) => {
-            const isSelected = selectedType === type.id;
-            return (
-              <Pressable
-                key={type.id}
-                onPress={() => setSelectedType(type.id)}
-                style={[
-                  styles.card,
-                  isSelected && {
-                    borderColor: type.color,
-                    backgroundColor: `${type.color}0A`, // 4% opacity of the color
-                    shadowColor: type.color,
-                    shadowOpacity: 0.15,
-                    shadowRadius: 8,
-                    elevation: 3,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.iconCircle,
-                    { backgroundColor: `${type.color}15` },
-                    isSelected && { backgroundColor: type.color },
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardAvoid}
+      >
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingHorizontal: horizontalPadding,
+              paddingTop: Math.max(insets.top * 0.25, spacing.sm),
+              paddingBottom: bottomPadding,
+            },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.screen}>
+            {/* Header */}
+            <Animated.View
+              style={[
+                styles.headerCard,
+                {
+                  opacity: headerOpacity,
+                  transform: [{ translateY: headerTranslateY }],
+                },
+              ]}
+            >
+              <View style={styles.headerTopRow}>
+                <View style={styles.headerBadge}>
+                  <Ionicons name="alert-circle" size={22} color="#FCA5A5" />
+                </View>
+                <View style={styles.headerTextWrap}>
+                  <Text style={styles.title}>الإبلاغ عن بلاغ مروري 🚨</Text>
+                  <Text style={styles.subtitle}>
+                    ساعد السائقين الآخرين من خلال الإبلاغ عن الأحداث والمخاطر على الطريق فوراً.
+                  </Text>
+                </View>
+              </View>
+            </Animated.View>
+
+            {/* Incident Types Grid */}
+            <Animated.View
+              style={[
+                styles.section,
+                {
+                  opacity: gridOpacity,
+                  transform: [{ translateY: gridTranslateY }],
+                },
+              ]}
+            >
+              <Text style={styles.sectionTitle}>اختر نوع البلاغ:</Text>
+              <View style={[styles.grid, { gap: gapSize }]}>
+                {INCIDENT_TYPES.map((type) => {
+                  const isSelected = selectedType === type.id;
+                  return (
+                    <Pressable
+                      key={type.id}
+                      onPress={() => setSelectedType(type.id)}
+                      style={({ pressed }) => [
+                        styles.card,
+                        { width: cardWidth },
+                        isSelected && {
+                          borderColor: type.color,
+                          backgroundColor: `${type.color}22`,
+                        },
+                        pressed && styles.cardPressed,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.iconCircle,
+                          { backgroundColor: `${type.color}24` },
+                          isSelected && { backgroundColor: type.color },
+                        ]}
+                      >
+                        <Ionicons
+                          name={type.icon}
+                          size={22}
+                          color={isSelected ? colors.white : type.color}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.cardLabel,
+                          isSelected && { color: colors.white, fontWeight: '700' },
+                        ]}
+                      >
+                        {type.labelAr}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Animated.View>
+
+            {/* Details & Submit */}
+            <Animated.View
+              style={[
+                styles.section,
+                {
+                  opacity: formOpacity,
+                  transform: [{ translateY: formTranslateY }],
+                },
+              ]}
+            >
+              <Text style={styles.sectionTitle}>تفاصيل إضافية (اختياري):</Text>
+              <View style={styles.inputCard}>
+                <TextInput
+                  value={description}
+                  onChangeText={setDescription}
+                  placeholder="اكتب تفاصيل إضافية حول موقع البلاغ أو حالته..."
+                  placeholderTextColor="rgba(220, 234, 232, 0.55)"
+                  multiline
+                  numberOfLines={4}
+                  textAlignVertical="top"
+                  style={styles.textInput}
+                />
+              </View>
+
+              <View style={styles.submitContainer}>
+                <Pressable
+                  onPress={handleSubmit}
+                  disabled={!selectedType || isSubmitting}
+                  style={({ pressed }) => [
+                    styles.submitButton,
+                    (!selectedType || isSubmitting) && styles.submitButtonDisabled,
+                    pressed && styles.submitButtonPressed,
                   ]}
                 >
-                  <Ionicons
-                    name={type.icon}
-                    size={24}
-                    color={isSelected ? colors.white : type.color}
-                  />
-                </View>
-                <Text style={[styles.cardLabel, isSelected && { color: type.color, fontWeight: 'bold' }]}>
-                  {type.labelAr}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>تفاصيل إضافية (اختياري):</Text>
-        <TextInput
-          value={description}
-          onChangeText={setDescription}
-          placeholder="اكتب تفاصيل إضافية حول موقع البلاغ أو حالته..."
-          placeholderTextColor={colors.textSecondary}
-          multiline={true}
-          numberOfLines={4}
-          textAlignVertical="top"
-          style={styles.textInput}
-        />
-      </View>
-
-      <View style={styles.submitContainer}>
-        <Pressable
-          onPress={handleSubmit}
-          disabled={!selectedType || isSubmitting}
-          style={({ pressed }) => [
-            styles.submitButton,
-            (!selectedType || isSubmitting) && styles.submitButtonDisabled,
-            pressed && styles.submitButtonPressed,
-          ]}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator color={colors.white} />
-          ) : (
-            <>
-              <Ionicons name="send" size={18} color={colors.white} style={{ marginLeft: 8 }} />
-              <Text style={styles.submitButtonText}>إرسال البلاغ</Text>
-            </>
-          )}
-        </Pressable>
-      </View>
-    </Screen>
+                  {isSubmitting ? (
+                    <ActivityIndicator color={colors.white} />
+                  ) : (
+                    <>
+                      <Ionicons
+                        name="send"
+                        size={18}
+                        color={colors.white}
+                        style={{ marginLeft: 8 }}
+                      />
+                      <Text style={styles.submitButtonText}>إرسال البلاغ</Text>
+                    </>
+                  )}
+                </Pressable>
+              </View>
+            </Animated.View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    marginBottom: spacing.xl,
-    alignItems: 'flex-end',
+  safeArea: {
+    flex: 1,
+    backgroundColor: DEEP_TEAL,
+  },
+  keyboardAvoid: {
+    flex: 1,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  screen: {
     width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+    flexGrow: 1,
+  },
+  headerCard: {
+    width: '100%',
+    backgroundColor: FROST_CARD,
+    borderRadius: 22,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
+    marginBottom: spacing.lg,
+  },
+  headerTopRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  headerBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(239, 68, 68, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.32)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTextWrap: {
+    flex: 1,
+    alignItems: 'flex-end',
   },
   title: {
     ...typography.heading2,
-    color: colors.darkNavy,
+    color: colors.white,
     textAlign: 'right',
+    fontWeight: '700',
   },
   subtitle: {
-    ...typography.body,
-    color: colors.textSecondary,
+    ...typography.caption,
+    color: '#DCEAE8',
     textAlign: 'right',
-    marginTop: spacing.xs,
-    lineHeight: 22,
+    marginTop: 4,
+    lineHeight: 20,
   },
   section: {
-    marginBottom: spacing.xl,
+    marginBottom: spacing.lg,
     width: '100%',
   },
   sectionTitle: {
     ...typography.bodyMedium,
-    color: colors.darkNavy,
-    fontWeight: 'bold',
+    color: colors.white,
+    fontWeight: '700',
     textAlign: 'right',
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm + 2,
   },
   grid: {
     flexDirection: 'row-reverse',
     flexWrap: 'wrap',
-    gap: spacing.md,
     justifyContent: 'space-between',
   },
   card: {
-    width: '47%', // roughly 2 columns with gap
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: spacing.md,
+    backgroundColor: FROST_CARD,
+    borderRadius: 18,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    minHeight: 110,
-    shadowColor: colors.black,
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
+    minHeight: 108,
+  },
+  cardPressed: {
+    opacity: 0.85,
+    backgroundColor: FROST_PILL,
   },
   iconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs + 2,
   },
   cardLabel: {
     ...typography.caption,
     fontWeight: '600',
-    color: colors.darkNavy,
+    color: '#DCEAE8',
     textAlign: 'center',
   },
+  inputCard: {
+    backgroundColor: FROST_CARD,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: FROST_BORDER,
+    padding: spacing.xs,
+  },
   textInput: {
-    backgroundColor: colors.white,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    padding: spacing.md,
-    color: colors.text,
-    minHeight: 100,
-    textAlign: 'right', // Renders text right-aligned for Arabic
+    padding: spacing.sm + 2,
+    color: colors.white,
+    minHeight: 104,
+    textAlign: 'right',
     ...typography.body,
   },
   submitContainer: {
-    marginTop: spacing.md,
-    marginBottom: Platform.OS === 'ios' ? spacing.xxl : spacing.md,
+    marginTop: spacing.lg,
+    marginBottom: Platform.OS === 'ios' ? spacing.md : spacing.xs,
     width: '100%',
   },
   submitButton: {
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: colors.primary,
+    height: 54,
+    borderRadius: 18,
+    backgroundColor: '#2563EB',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.primary,
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
   },
   submitButtonDisabled: {
-    opacity: 0.5,
-    backgroundColor: colors.mediumGray,
-    shadowOpacity: 0,
-    elevation: 0,
+    opacity: 0.55,
+    backgroundColor: 'rgba(235, 244, 242, 0.14)',
+    borderColor: FROST_BORDER,
   },
   submitButtonPressed: {
-    opacity: 0.85,
+    opacity: 0.86,
   },
   submitButtonText: {
     color: colors.white,
     ...typography.bodyMedium,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
 });

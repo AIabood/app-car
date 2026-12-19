@@ -29,19 +29,22 @@ const addPointsSchema = z.object({
 export const tripRoutes: FastifyPluginAsync = async (app) => {
   app.get('/trips', { preHandler: [app.authenticate] }, async (request) => {
     const userId = request.user.sub;
+    const query = request.query as { page?: string; limit?: string };
+    const page = Math.max(1, parseInt(query.page ?? '1', 10));
+    const limit = Math.min(100, Math.max(1, parseInt(query.limit ?? '50', 10)));
+    const skip = (page - 1) * limit;
 
-    const trips = await prisma.trip.findMany({
-      where: { userId },
-      orderBy: { startedAt: 'desc' },
-      include: {
-        points: {
-          take: 1,
-          orderBy: { recordedAt: 'asc' },
-        },
-      },
-    });
+    const [trips, total] = await Promise.all([
+      prisma.trip.findMany({
+        where: { userId },
+        orderBy: { startedAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.trip.count({ where: { userId } }),
+    ]);
 
-    return { trips };
+    return { trips, total, page, limit, pages: Math.ceil(total / limit) };
   });
 
   app.get('/trips/:id', { preHandler: [app.authenticate] }, async (request, reply) => {

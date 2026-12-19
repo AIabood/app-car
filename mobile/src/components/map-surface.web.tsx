@@ -29,6 +29,8 @@ type MapSurfaceProps = {
   onSelectLocation?: (loc: AppLocation) => void;
   recenterTrigger?: number;
   focusNonce?: number;
+  zoomInNonce?: number;
+  zoomOutNonce?: number;
 };
 
 export default function MapSurface({ isNavigating }: MapSurfaceProps) {

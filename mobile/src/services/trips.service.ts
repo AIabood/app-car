@@ -54,6 +54,10 @@ export interface TripResponse {
 
 export interface TripsListResponse {
   trips: TripResponse[];
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
 }
 
 export interface TripDetailsResponse {
@@ -100,10 +104,10 @@ export class TripsService {
   /**
    * Get all trips for authenticated user
    */
-  static async getTrips(token: string): Promise<TripResponse[]> {
+  static async getTrips(token: string, page = 1, limit = 50): Promise<TripResponse[]> {
     try {
       const response = await apiRequest<TripsListResponse>(
-        '/trips',
+        `/trips?page=${page}&limit=${limit}`,
         { token },
       );
       return response.trips;

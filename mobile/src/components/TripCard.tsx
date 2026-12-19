@@ -71,18 +71,18 @@ export function TripCard({ trip, onPress }: TripCardProps) {
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row-reverse',
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: spacing.md,
     marginBottom: spacing.sm,
     alignItems: 'center',
     shadowColor: colors.black,
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.25,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    elevation: 3,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   cardPressed: {
     opacity: 0.85,
@@ -98,15 +98,15 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: colors.darkNavy,
+    backgroundColor: colors.primary,
     borderWidth: 2,
-    borderColor: colors.border,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   routeLine: {
     width: 2,
     flex: 1,
     minHeight: 24,
-    backgroundColor: colors.border,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     marginVertical: 2,
     borderRadius: 1,
   },
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   },
   originLabel: {
     ...typography.bodyMedium,
-    color: colors.darkNavy,
+    color: colors.white,
     fontWeight: '600',
     textAlign: 'right',
   },
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   },
   distanceText: {
     ...typography.caption,
-    color: colors.textSecondary,
+    color: '#38BDF8',
     fontWeight: '600',
   },
   durationText: {
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   },
   destLabel: {
     ...typography.bodyMedium,
-    color: colors.darkNavy,
+    color: colors.white,
     fontWeight: '600',
     textAlign: 'right',
   },

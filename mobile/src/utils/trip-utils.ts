@@ -34,21 +34,23 @@ export function formatDateAr(date: Date): string {
   return `${date.getDate()} ${months[date.getMonth()]}`;
 }
 
-export function getDrivingStatusLabel(status: DrivingStatus): string {
+export function getDrivingStatusLabel(status?: DrivingStatus): string {
   switch (status) {
     case 'excellent': return 'قيادة ممتازة';
     case 'safe': return 'قيادة آمنة';
     case 'warnings': return 'تحذيرات سرعة';
     case 'caution': return 'يحتاج تحسين';
+    default: return 'قيادة آمنة';
   }
 }
 
-export function getDrivingStatusColor(status: DrivingStatus): string {
+export function getDrivingStatusColor(status?: DrivingStatus): string {
   switch (status) {
     case 'excellent': return '#10B981'; // green
     case 'safe': return '#3B82F6';      // blue
     case 'warnings': return '#F59E0B';  // amber
     case 'caution': return '#EF4444';   // red
+    default: return '#3B82F6';          // blue fallback
   }
 }
 
